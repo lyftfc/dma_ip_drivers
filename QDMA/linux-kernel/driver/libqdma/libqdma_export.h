@@ -755,6 +755,13 @@ struct qdma_queue_conf {
 	u8 ping_pong_en:1;
 	/**  Keyhole Aperture Size */
 	u32 aperture_size;
+	/**
+	 * direct interrupt mode: which data vector this queue interrupts on.
+	 * 0: libqdma picks (first unused data vector, else the least loaded);
+	 * n: the n-th data vector of the function (1 = first data vector).
+	 * A value beyond the data vectors falls back to 0.
+	 */
+	u8 data_vec_sel;
 };
 
 /**

@@ -782,6 +782,20 @@ static void desc_alloc_irq(struct qdma_descq *descq)
 	 */
 
 	idx = xdev->dvec_start_idx;
+	if (xdev->conf.qdma_drv_mode == DIRECT_INTR_MODE &&
+	    descq->conf.data_vec_sel) {
+		/* the caller chose the data vector */
+		i = xdev->dvec_start_idx + descq->conf.data_vec_sel - 1;
+		if (i < xdev->num_vecs) {
+			descq->intr_id = i;
+			pr_debug("descq->intr_id = %d chosen for qidx = %d\n",
+				 descq->intr_id, descq->conf.qidx);
+			return;
+		}
+		pr_warn("%s: data vector %u requested, only %d available; picking one\n",
+			descq->conf.name, descq->conf.data_vec_sel,
+			xdev->num_vecs - xdev->dvec_start_idx);
+	}
 	if (xdev->conf.qdma_drv_mode == DIRECT_INTR_MODE) {
 		for (i = xdev->dvec_start_idx; i < xdev->num_vecs; i++) {
 			struct intr_info_t *intr_info_list =
