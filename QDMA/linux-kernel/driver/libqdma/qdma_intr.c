@@ -105,6 +105,17 @@ static irqreturn_t mbox_intr_handler(int irq_index, int irq, void *dev_id)
 	pr_debug("Mailbox IRQ fired on Funtion#%d: index=%d, vector=%d\n",
 		xdev->func_id, irq_index, irq);
 
+	/* The vector is registered on every soft QDMA, but the work queue only
+	 * exists when the IP has the mailbox (dev_cap.mailbox_en). Without it
+	 * nothing should arrive here; if something does (a queue programmed
+	 * with a vector the IP does not have wraps to vector 0), do not
+	 * dereference the NULL work queue in hard-irq context. */
+	if (unlikely(!mbox->workq)) {
+		pr_warn_ratelimited("%s: interrupt on the mailbox vector (index %d) but the mailbox is not enabled; ignored\n",
+				    xdev->conf.name, irq_index);
+		return IRQ_HANDLED;
+	}
+
 	queue_work(mbox->workq, &mbox->rx_work);
 
 	return IRQ_HANDLED;
