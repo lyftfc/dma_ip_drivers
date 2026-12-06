@@ -622,11 +622,15 @@ static ssize_t descq_proc_st_h2c_request(struct qdma_descq *descq)
 				 * per-packet SOP/EOP framing (pld_len alone is not
 				 * enough; matches the validated OpenNIC qnic port).
 				 * Stock libqdma only set these in desc_bypass mode;
-				 * set them for the internal ST H2C path as well. */
-				if (i == 0)
+				 * set them for the internal ST H2C path as well.
+				 * SOP goes on the request's first descriptor and EOP
+				 * on its last.  A fragment longer than pktsz takes
+				 * several descriptors, so testing only the fragment
+				 * index would cut the packet at every pktsz. */
+				if (cb->offset + data_cnt == len)
 					desc->flags |= S_H2C_DESC_F_SOP;
 
-				if ((i == sg_max - 1))
+				if (cb->offset + data_cnt == req->count)
 					desc->flags |= S_H2C_DESC_F_EOP;
 
 #if 0
@@ -637,15 +641,19 @@ static ssize_t descq_proc_st_h2c_request(struct qdma_descq *descq)
 					       (void *)desc, 16, false);
 #endif
 
+				/* QNIC PATCH: clear the next descriptor's flags on
+				 * ring wrap too.  SOP/EOP are OR-ed in above, so a
+				 * slot 0 left with its flags from the previous lap
+				 * cut a multi-descriptor (jumbo) frame in two. */
 				if (++pidx == rngsz) {
 					pidx = 0;
 					desc =
 					(struct qdma_h2c_desc *)descq->desc;
 				} else {
 					desc++;
-					desc->flags = 0;
-					desc->cdh_flags = 0;
 				}
+				desc->flags = 0;
+				desc->cdh_flags = 0;
 
 				desc_cnt++;
 				if (desc_cnt == desc_max)
