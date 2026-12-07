@@ -541,8 +541,17 @@ static ssize_t descq_proc_st_h2c_request(struct qdma_descq *descq)
 		unsigned int desc_max = descq->avail;
 		unsigned int data_cnt = 0;
 		unsigned int desc_cnt = 0;
+		/* QNIC PATCH: in internal (non-bypass) mode the QDMA sends
+		 * every H2C descriptor as one stream packet of its own,
+		 * whatever its SOP/EOP flags say, so a packet has to fit in
+		 * one descriptor.  Stock libqdma never makes a descriptor
+		 * longer than a page; let the caller ask for more through
+		 * the request's packet size (ep_addr), up to
+		 * QDMA_ST_H2C_DESC_LEN_MAX, for a buffer that is contiguous
+		 * for that length. */
 		unsigned int pktsz = req->ep_addr ?
-				min_t(unsigned int, req->ep_addr, PAGE_SIZE) :
+				min_t(u64, req->ep_addr,
+				      QDMA_ST_H2C_DESC_LEN_MAX) :
 				PAGE_SIZE;
 		int i = 0;
 		int rv;
@@ -618,15 +627,17 @@ static ssize_t descq_proc_st_h2c_request(struct qdma_descq *descq)
 					(u8 *)(page_address(sg->pg) +
 							sg->offset);
 
-				/* QNIC PATCH: the qnic shell's H2C adapter requires
-				 * per-packet SOP/EOP framing (pld_len alone is not
-				 * enough; matches the validated OpenNIC qnic port).
-				 * Stock libqdma only set these in desc_bypass mode;
-				 * set them for the internal ST H2C path as well. */
-				if (i == 0)
+				/* QNIC PATCH: set SOP on the request's first
+				 * descriptor and EOP on its last (matches the
+				 * validated OpenNIC qnic port; stock libqdma sets
+				 * them in desc_bypass mode only).  The flags do not
+				 * frame the stream in internal mode: there every
+				 * descriptor is a packet of its own, see pktsz
+				 * above. */
+				if (cb->offset + data_cnt == len)
 					desc->flags |= S_H2C_DESC_F_SOP;
 
-				if ((i == sg_max - 1))
+				if (cb->offset + data_cnt == req->count)
 					desc->flags |= S_H2C_DESC_F_EOP;
 
 #if 0
@@ -637,15 +648,19 @@ static ssize_t descq_proc_st_h2c_request(struct qdma_descq *descq)
 					       (void *)desc, 16, false);
 #endif
 
+				/* QNIC PATCH: clear the next descriptor's flags on
+				 * ring wrap too.  SOP/EOP are OR-ed in above, so
+				 * slot 0 would keep its flags from the previous
+				 * lap. */
 				if (++pidx == rngsz) {
 					pidx = 0;
 					desc =
 					(struct qdma_h2c_desc *)descq->desc;
 				} else {
 					desc++;
-					desc->flags = 0;
-					desc->cdh_flags = 0;
 				}
+				desc->flags = 0;
+				desc->cdh_flags = 0;
 
 				desc_cnt++;
 				if (desc_cnt == desc_max)

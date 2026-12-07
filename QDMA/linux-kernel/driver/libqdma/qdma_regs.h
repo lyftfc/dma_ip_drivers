@@ -81,6 +81,11 @@ struct qdma_mm_desc {
 #define S_H2C_DESC_F_EOT			14
 #define S_H2C_DESC_F_REQ_CMPL_STATUS	15
 
+/** QNIC PATCH: longest ST H2C descriptor libqdma makes on request (the
+ * descriptor's length fields are 16 bits wide)
+ */
+#define QDMA_ST_H2C_DESC_LEN_MAX	0xF000
+
 /* FIXME pld_len and flags members are part of custom descriptor format needed
  * by example design for ST loopback and desc bypass
  */
