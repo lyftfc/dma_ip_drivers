@@ -805,7 +805,9 @@ struct qdma_request {
 	unsigned int timeout_ms;
 	/**  total data size */
 	unsigned int count;
-	/**  MM only, DDR/BRAM memory addr */
+	/**  MM: DDR/BRAM memory addr.  ST H2C: packet size, the longest
+	 *   descriptor made from a contiguous buffer (0: one page)
+	 */
 	u64 ep_addr;
 	/**  flag to indicate if memcpy is required */
 	u8 no_memcpy:1;
