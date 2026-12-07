@@ -550,7 +550,7 @@ static ssize_t descq_proc_st_h2c_request(struct qdma_descq *descq)
 		 * QDMA_ST_H2C_DESC_LEN_MAX, for a buffer that is contiguous
 		 * for that length. */
 		unsigned int pktsz = req->ep_addr ?
-				min_t(unsigned int, req->ep_addr,
+				min_t(u64, req->ep_addr,
 				      QDMA_ST_H2C_DESC_LEN_MAX) :
 				PAGE_SIZE;
 		int i = 0;

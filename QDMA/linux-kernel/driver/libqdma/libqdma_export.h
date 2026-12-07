@@ -806,7 +806,9 @@ struct qdma_request {
 	/**  total data size */
 	unsigned int count;
 	/**  MM: DDR/BRAM memory addr.  ST H2C: packet size, the longest
-	 *   descriptor made from a contiguous buffer (0: one page)
+	 *   descriptor made from a contiguous buffer (0: one page).  A
+	 *   buffer longer than a page must come already mapped
+	 *   (dma_mapped = 1): libqdma maps one page per sg entry.
 	 */
 	u64 ep_addr;
 	/**  flag to indicate if memcpy is required */
